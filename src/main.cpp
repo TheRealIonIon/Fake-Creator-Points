@@ -1,6 +1,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/ProfilePage.hpp>
 #include <Geode/modify/GJScoreCell.hpp>
+#include <Geode/modify/GJRequestCell.hpp>
+#include <Geode/modify/GJCompactUserCell.hpp>
+#include <Geode/modify/FriendsProfilePage.hpp>
 
 using namespace geode::prelude;
 
@@ -33,6 +36,7 @@ protected:
 
 		if (initVal != m_defaultValue) m_textBox->setString(initVal);
 		m_textBox->setFilter("0123456789");
+		m_textBox->setNumericMode(true);
 		m_textBox->setMaxCharCount(9);
 
 		auto saveBtn = CCMenuItemSpriteExtra::create(
@@ -123,16 +127,16 @@ class $modify(CustomProfilePage, ProfilePage) {
 		userScore->m_creatorPoints = oldPts;
 		if (userScore->m_accountID == 0) return;
 
-		auto leftMenu = m_mainLayer->getChildByID("left-menu");
+		auto leftMenu = m_mainLayer->getChildByID("bottom-menu");
 		if (!leftMenu || leftMenu->getChildByID("edit-creator-points-button")) return;
 
 		auto hammerSpr = CCSprite::createWithSpriteFrameName("GJ_hammerIcon_001.png");
-		auto circleSpr = CircleButtonSprite::create(hammerSpr, CircleBaseColor::Red);
-		
-		circleSpr->setScale(0.65f);
+		auto accountSpr = AccountButtonSprite::create(hammerSpr, AccountBaseColor::Purple);
+
+		if (!m_ownProfile) accountSpr->setScale(0.75f);
 
 		auto editBtn = CCMenuItemSpriteExtra::create(
-			circleSpr, this,
+			accountSpr, this,
 			menu_selector(CustomProfilePage::onEditCreatorPoints)
 		);
 
@@ -148,6 +152,18 @@ class $modify(CustomProfilePage, ProfilePage) {
 		userScore->m_creatorPoints = newPts;		
 		ProfilePage::userInfoChanged(userScore);
 		userScore->m_creatorPoints = oldPts;
+
+		auto frPage = CCScene::get()->getChildByType<FriendsProfilePage>();
+		if (frPage) frPage->userListChanged(frPage->m_users, frPage->m_type);
+
+		auto reqPage = CCScene::get()->getChildByType<FRequestProfilePage>();
+		if (reqPage) reqPage->loadPage(reqPage->m_page);
+
+		auto searchPage = CCScene::get()->getChildByType<LevelBrowserLayer>();
+		if (searchPage) searchPage->loadPage(searchPage->m_searchObject);
+
+		auto lbPage = CCScene::get()->getChildByType<LeaderboardsLayer>();
+		if (lbPage) lbPage->setupLevelBrowser(lbPage->m_userScores);
 	}
 
 	void onEditCreatorPoints(CCObject* editBtn) {
@@ -163,5 +179,47 @@ class $modify(GJScoreCell) {
 		userScore->m_creatorPoints = newPts;
 		GJScoreCell::loadFromScore(userScore);
 		userScore->m_creatorPoints = oldPts;
+	}
+};
+
+class $modify(GJRequestCell) {
+	void loadFromScore(GJUserScore* userScore) {
+		auto oldPts = userScore->m_creatorPoints;
+		auto newPts = getCreatorPointCount(userScore);
+
+		userScore->m_creatorPoints = newPts;
+		GJRequestCell::loadFromScore(userScore);
+		userScore->m_creatorPoints = oldPts;
+	}
+};
+
+class $modify(GJCompactUserCell) {
+	void loadFromScore(GJUserScore* userScore) {
+		auto oldPts = userScore->m_creatorPoints;
+		auto newPts = getCreatorPointCount(userScore);
+
+		userScore->m_creatorPoints = newPts;
+		GJCompactUserCell::loadFromScore(userScore);
+		userScore->m_creatorPoints = oldPts;
+	}
+};
+
+class $modify(FriendsProfilePage) {
+	void getUserListFinished(CCArray* scoreList, UserListType listType) {
+		for (auto i = 0; i < scoreList->count(); i++) {
+			auto userScore = typeinfo_cast<GJUserScore*>(scoreList->objectAtIndex(i));
+			if (userScore) userScore->m_creatorPoints = getCreatorPointCount(userScore);
+		}
+
+		FriendsProfilePage::getUserListFinished(scoreList, listType);
+	}
+
+	void userListChanged(CCArray* scoreList, UserListType listType) {
+		for (auto i = 0; i < scoreList->count(); i++) {
+			auto userScore = typeinfo_cast<GJUserScore*>(scoreList->objectAtIndex(i));
+			if (userScore) userScore->m_creatorPoints = getCreatorPointCount(userScore);
+		}
+
+		FriendsProfilePage::userListChanged(scoreList, listType);
 	}
 };
